@@ -13,10 +13,9 @@ function showChangePasswordDialog(): void {
 
   content.add(label);
 
-  BsAlertDialog.show({
+  showNativeDialog({
     title: "Change Password",
     children: content,
     cancelLabel: "Close",
-    footerButtons: "cancel",
   });
 }

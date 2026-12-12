@@ -13,10 +13,9 @@ function showSupportDialog(): void {
 
   content.add(label);
 
-  BsAlertDialog.show({
+  showNativeDialog({
     title: "Support",
     children: content,
     cancelLabel: "Close",
-    footerButtons: "cancel",
   });
 }

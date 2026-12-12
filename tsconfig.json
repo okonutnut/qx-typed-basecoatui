@@ -6,6 +6,7 @@
     "outFile": "lib/application.js",
     "moduleResolution": "node",
     "lib": ["DOM", "ES2015"],
+    "skipLibCheck": true,
     "types": [],
     "ignoreDeprecations": "6.0",
     "rootDir": "src"

@@ -13,12 +13,11 @@ function showLogoutDialog(onConfirmed: () => void): void {
 
   content.add(label);
 
-  BsAlertDialog.show({
+  showNativeDialog({
     title: "Log Out",
     children: content,
     cancelLabel: "Cancel",
     continueLabel: "Log Out",
-    footerButtons: "ok-cancel",
     onContinue: () => {
       onConfirmed();
     },

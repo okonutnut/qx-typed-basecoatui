@@ -55,10 +55,9 @@ function showAboutDialog(): void {
   aboutContent.add(headerTitle);
   aboutContent.add(aboutTable);
 
-  BsAlertDialog.show({
+  showNativeDialog({
     title: "About",
     children: aboutContent,
     cancelLabel: "Okay",
-    footerButtons: "cancel",
   });
 }

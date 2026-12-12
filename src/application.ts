@@ -1,4 +1,5 @@
 function qooxdooMain(app: qx.application.Standalone) {
+  installAppTheme();
   const root = <qx.ui.container.Composite>app.getRoot();
 
   // http req

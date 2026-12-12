@@ -13,10 +13,9 @@ function showMultiFactorAuthDialog(): void {
 
   content.add(label);
 
-  BsAlertDialog.show({
+  showNativeDialog({
     title: "Multi-Factor Authentication",
     children: content,
     cancelLabel: "Close",
-    footerButtons: "cancel",
   });
 }

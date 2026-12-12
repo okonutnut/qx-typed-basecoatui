@@ -26,7 +26,6 @@ class AppManager {
       this.__config.appLogo ||
       this.__config.callbacks.onNoLogo?.() ||
       DEFAULT_APP_CONFIG.resources.logo;
-    InlineSvgIcon.iconsBaseUrl = this.__config.resources.iconsBaseUrl;
   }
 
   private __extractPageMap(): Map<string, () => qx.ui.core.Widget> {
@@ -44,7 +43,7 @@ class AppManager {
   private __createMainLayout(): MainLayout {
     const pageMap = this.__extractPageMap();
     const sidebarItems = AppPages.manipulateSidebarItems(
-      AppPages.createSidebarItems(this.__routes),
+      AppPages.createSidebarItems(this.__routes, this.__config.resources.iconsBaseUrl),
       pageMap,
     );
     const initialPage = new PlaceholderPage("Welcome");
@@ -56,9 +55,6 @@ class AppManager {
       "Welcome",
       this.__config,
     );
-    mainLayout.addListener("logout", () => {
-      this.setLayout("fullscreen");
-    });
     return mainLayout;
   }
 

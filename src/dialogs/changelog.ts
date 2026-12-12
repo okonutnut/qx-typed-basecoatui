@@ -13,10 +13,9 @@ function showChangelogDialog(): void {
 
   content.add(label);
 
-  BsAlertDialog.show({
+  showNativeDialog({
     title: "Change Log",
     children: content,
     cancelLabel: "Close",
-    footerButtons: "cancel",
   });
 }

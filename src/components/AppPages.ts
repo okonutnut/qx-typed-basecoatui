@@ -540,6 +540,7 @@ class AppPages {
       label: "Tools",
       iconName: "wrench",
       children: [
+        { label: "Qooxdoo Theming", iconName: "palette", element: () => new ThemeShowcasePage() },
         {
           label: "Download Backup",
           iconName: "download",
@@ -567,12 +568,13 @@ class AppPages {
 
   static createSidebarItems(
     definitions: RouteDefinition[] = AppPages.ROUTE_DEFINITIONS,
+    iconsBaseUrl = DEFAULT_APP_CONFIG.resources.iconsBaseUrl,
   ) {
     const createItems = (items: RouteDefinition[]): SidebarItem[] => {
       return items.map((definition) => ({
         label: definition.label,
         icon: definition.iconName
-          ? new InlineSvgIcon(definition.iconName, 16)
+          ? `${iconsBaseUrl}${definition.iconName}.svg`
           : undefined,
         action: definition.action,
         disabled: definition.disabled,
@@ -602,7 +604,7 @@ class AppPages {
           : undefined;
 
         const isLeaf = !normalizedChildren || normalizedChildren.length === 0;
-        if (isLeaf && !pageMap.has(normalizedLabel)) return;
+        if (isLeaf && !item.action && !pageMap.has(normalizedLabel)) return;
 
         normalizedItems.push({
           ...item,
