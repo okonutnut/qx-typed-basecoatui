@@ -11,6 +11,8 @@ function installAppTheme(): void {
       "shell-text": "#18181b",
       "shell-muted": "#52525b",
       "shell-border": "#e4e4e7",
+      "shell-menu-shadow": "rgba(24, 24, 27, 0.14)",
+      "shell-dialog-shadow": "rgba(24, 24, 27, 0.24)",
       "shell-danger": "#b91c1c",
       "showcase-surface": "#ffffff",
       "showcase-text": "#18181b",
@@ -26,6 +28,7 @@ function installAppTheme(): void {
 
   const border = { width: 1, style: "solid", color: "showcase-border" };
   const control = { ...border, radius: 8 };
+  const dialogTitleFont = new qx.bom.Font().set({ size: 18, family: ["Inter", "sans-serif"], bold: true });
   const focus = { shadowColor: "showcase-accent", shadowHorizontalLength: 0, shadowVerticalLength: 0, shadowBlurRadius: 0, shadowSpreadRadius: 2 };
   const primary = { ...control, color: "showcase-accent", backgroundColor: "showcase-accent" };
   const outline = { ...control, backgroundColor: "showcase-surface" };
@@ -46,6 +49,23 @@ function installAppTheme(): void {
     extend: qx.theme.manager.Decoration.getInstance().getTheme(),
     decorations: {
       "showcase-card": { style: { ...border, radius: 12, backgroundColor: "showcase-surface" } },
+      "shell-menu": {
+        style: {
+          ...border, color: "shell-border", radius: 12,
+          shadowColor: "shell-menu-shadow", shadowHorizontalLength: 0, shadowVerticalLength: 6, shadowBlurRadius: 20,
+        },
+      },
+      "shell-dialog": {
+        style: {
+          ...border, color: "shell-border", radius: 12,
+          shadowColor: "shell-dialog-shadow", shadowHorizontalLength: 0, shadowVerticalLength: 16, shadowBlurRadius: 40,
+        },
+      },
+      "shell-navigation-sheet": {
+        style: {
+          shadowColor: "shell-dialog-shadow", shadowHorizontalLength: 8, shadowVerticalLength: 0, shadowBlurRadius: 24,
+        },
+      },
       ...buttonDecorations,
       "showcase-control-disabled": { style: { ...outline, backgroundColor: "showcase-disabled" } },
       "shell-nav": { style: { ...control, color: "transparent" } },
@@ -66,6 +86,37 @@ function installAppTheme(): void {
   qx.Theme.define(`${namespace}.Appearance`, {
     extend: qx.theme.manager.Appearance.getInstance().getTheme(),
     appearances: {
+      "shell-menu": {
+        alias: "menu",
+        include: "menu",
+        style: () => ({ decorator: "shell-menu", backgroundColor: "shell-surface", padding: 4 }),
+      },
+      "shell-menu-button": {
+        alias: "menu-button",
+        include: "menu-button",
+        style: (states: IMap) => ({
+          decorator: "shell-nav",
+          backgroundColor: states.selected ? "showcase-subtle" : "transparent",
+          textColor: states.disabled ? "shell-muted" : "shell-text",
+          padding: [7, 10],
+        }),
+      },
+      "shell-dialog": {
+        alias: "window",
+        include: "window",
+        style: () => ({ decorator: "shell-dialog", backgroundColor: "shell-surface" }),
+      },
+      "shell-dialog/captionbar": {
+        style: () => ({ padding: [12, 12, 0, 24] }),
+      },
+      "shell-dialog/title": {
+        style: () => ({ font: dialogTitleFont, textColor: "shell-text", marginRight: 8, alignY: "middle" }),
+      },
+      "shell-dialog/close-button": {
+        alias: "shell-nav",
+        include: "shell-nav",
+        style: () => ({ center: true, minHeight: 36, minWidth: 36, padding: 0 }),
+      },
       "shell-nav": {
         alias: "atom",
         include: "atom",

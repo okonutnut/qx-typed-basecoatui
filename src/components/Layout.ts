@@ -125,6 +125,7 @@ function setShellButtonIcon(button: qx.ui.form.Button, source: string): void {
 
 function addMenuAction(menu: qx.ui.menu.Menu, label: string, icon: string, action?: () => void): void {
   const button = new qx.ui.menu.Button(label, icon);
+  button.setAppearance("shell-menu-button");
   button.setEnabled(!!action);
   if (action) button.addListener("execute", action);
   menu.add(button);
@@ -140,10 +141,10 @@ class Sidebar extends qx.ui.container.Composite {
   private readonly __back: qx.ui.form.Button;
   private readonly __list: qx.ui.container.Composite;
   private readonly __account: qx.ui.form.MenuButton;
-  private readonly __accountRole: qx.ui.basic.Label;
   private readonly __path: SidebarItem[] = [];
   private readonly __pageButtons = new Map<qx.ui.form.Button, string>();
   private __collapsed = false;
+  private __widthFrame = 0;
   private __activeLabel: string;
   private __searchQuery = "";
 
@@ -209,12 +210,13 @@ class Sidebar extends qx.ui.container.Composite {
     this.add(scroll, { flex: 1 });
 
     const menu = new qx.ui.menu.Menu();
+    menu.setAppearance("shell-menu");
     addMenuAction(menu, "Change Password", this.__icon("lock"), showChangePasswordDialog);
     addMenuAction(menu, "Multi-Factor Authentication", this.__icon("shield"), showMultiFactorAuthDialog);
     menu.add(new qx.ui.menu.Separator());
     addMenuAction(menu, "Log out", this.__icon("log-out"), __config.callbacks.onLogout);
 
-    const footer = new qx.ui.container.Composite(new qx.ui.layout.VBox(3));
+    const footer = new qx.ui.container.Composite(new qx.ui.layout.VBox());
     footer.setPadding(8, 0, 0, 0);
     footer.setDecorator(new qx.ui.decoration.Decorator().set({
       widthTop: 1, styleTop: "solid", colorTop: AppColors.sidebarBorder(),
@@ -224,11 +226,7 @@ class Sidebar extends qx.ui.container.Composite {
     this.__account.setAppearance("shell-nav");
     this.__account.setAriaLabel(`Account menu for ${__config.user.name}`);
     this.__account.setToolTipText(__config.user.name);
-    this.__accountRole = new qx.ui.basic.Label(__config.user.role).set({
-      textColor: AppColors.mutedForeground(), paddingLeft: 8,
-    });
     footer.add(this.__account);
-    footer.add(this.__accountRole);
     this.add(footer);
     this.__renderItems();
   }
@@ -327,17 +325,32 @@ class Sidebar extends qx.ui.container.Composite {
     }
   }
 
-  setCollapsed(collapsed: boolean): void {
+  setCollapsed(collapsed: boolean, animate = false): void {
+    const from = this.getWidth();
+    const to = collapsed ? this.__config.sidebar.collapsedWidth : this.__config.sidebar.width;
+    window.cancelAnimationFrame(this.__widthFrame);
     this.__collapsed = collapsed;
-    this.setWidth(collapsed ? this.__config.sidebar.collapsedWidth : this.__config.sidebar.width);
     this.setPadding(collapsed ? 6 : 12);
     const visibility = collapsed ? "excluded" : "visible";
     this.__brandText.setVisibility(visibility);
     this.__headerLayout.setAlignX(collapsed ? "center" : "left");
     this.__search.setVisibility(visibility);
-    this.__accountRole.setVisibility(visibility);
     this.__account.set({ show: collapsed ? "icon" : "both", center: collapsed });
     this.__renderItems();
+
+    if (!animate || from === to) {
+      this.setWidth(to);
+      return;
+    }
+
+    const start = window.performance.now();
+    const resize = (now: number) => {
+      const progress = Math.min(1, (now - start) / 220);
+      const eased = 1 - (1 - progress) ** 3;
+      this.setWidth(Math.round(from + (to - from) * eased));
+      if (progress < 1) this.__widthFrame = window.requestAnimationFrame(resize);
+    };
+    this.__widthFrame = window.requestAnimationFrame(resize);
   }
 
   setLogo(path: string): void {
@@ -349,9 +362,11 @@ class MainLayout extends qx.ui.container.Composite {
   private readonly __sidebar: Sidebar;
 
   constructor(content: qx.ui.core.Widget, items: SidebarItem[], pageMap: Map<string, () => qx.ui.core.Widget>, pageTitle: string, config: AppConfig) {
-    super(new qx.ui.layout.HBox());
+    super(new qx.ui.layout.Canvas());
     this.setBackgroundColor(AppColors.background());
     this.__sidebar = new Sidebar(items, pageTitle, config);
+    const shell = new qx.ui.container.Composite(new qx.ui.layout.HBox());
+    this.add(shell, { edge: 0 });
 
     const main = new qx.ui.container.Composite(new qx.ui.layout.VBox());
     main.setMinWidth(0);
@@ -374,6 +389,7 @@ class MainLayout extends qx.ui.container.Composite {
     toolbar.add(title, { flex: 1 });
 
     const actions = new qx.ui.menu.Menu();
+    actions.setAppearance("shell-menu");
     addMenuAction(actions, "Change Log", config.resources.iconsBaseUrl + "file-text.svg", config.callbacks.onChangeLog);
     addMenuAction(actions, "Support", config.resources.iconsBaseUrl + "help-circle.svg", config.callbacks.onSupport);
     addMenuAction(actions, "About", config.resources.iconsBaseUrl + "info.svg", config.callbacks.onAbout);
@@ -387,54 +403,131 @@ class MainLayout extends qx.ui.container.Composite {
     const tabs = new qx.ui.tabview.TabView("top");
     tabs.set({ contentPadding: 0, minWidth: 0 });
     main.add(tabs, { flex: 1 });
-    this.add(main, { flex: 1 });
+    shell.add(main, { flex: 1 });
 
-    const drawer = new qx.ui.window.Window("Navigation");
-    drawer.set({
-      modal: true, movable: false, resizable: false, showMinimize: false,
-      showMaximize: false, allowMaximize: false, contentPadding: 0,
-    });
-    drawer.setLayout(new qx.ui.layout.Grow());
+    const overlay = new qx.ui.container.Composite(new qx.ui.layout.Canvas());
+    overlay.setZIndex(20);
+    overlay.exclude();
+    this.add(overlay, { edge: 0 });
+
+    const backdrop = new qx.ui.core.Widget();
+    backdrop.set({ backgroundColor: AppColors.foreground(), opacity: 0.42 });
+    backdrop.getContentElement().setAttribute("aria-hidden", "true");
+    overlay.add(backdrop, { edge: 0 });
+
+    const sheet = new qx.ui.container.Composite(new qx.ui.layout.VBox());
+    sheet.set({ backgroundColor: AppColors.card(), decorator: "shell-navigation-sheet" });
+    overlay.add(sheet, { top: 0, bottom: 0, left: 0 });
+
+    const sheetHeader = new qx.ui.container.Composite(new qx.ui.layout.HBox(8).set({ alignY: "middle" }));
+    sheetHeader.setPadding(8, 12, 0);
+    sheetHeader.add(new qx.ui.basic.Label("Navigation").set({
+      font: qx.bom.Font.fromConfig({ size: 16, family: ["Inter", "sans-serif"], bold: true }),
+      textColor: AppColors.foreground(),
+      allowGrowX: true,
+      minWidth: 0,
+    }), { flex: 1 });
+    const closeSheetButton = new qx.ui.form.Button("");
+    setShellButtonIcon(closeSheetButton, config.resources.iconsBaseUrl + "x.svg");
+    closeSheetButton.set({ appearance: "shell-nav", show: "icon", width: 44, center: true, ariaLabel: "Close navigation" });
+    sheetHeader.add(closeSheetButton);
+    sheet.add(sheetHeader);
+
     let mobile: boolean | undefined;
     let collapsed = false;
+    let sheetAnimation: Animation | undefined;
+    let sheetClosing = false;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const offscreen = "translateX(calc(-100% - 40px))";
+
+    const finishClosingSheet = (restoreFocus = true) => {
+      if (!overlay.isVisible()) return;
+      sheetAnimation?.cancel();
+      sheetAnimation = undefined;
+      sheetClosing = false;
+      overlay.exclude();
+      sheet.getContentElement().setAttribute("inert", null, true);
+      shell.getContentElement().setAttribute("inert", null, true);
+      toggle.getContentElement().setAttribute("aria-expanded", "false");
+      if (restoreFocus && this.isSeeable()) toggle.focus();
+    };
+    const closeSheet = () => {
+      if (!overlay.isVisible() || sheetClosing) return;
+      const element = sheet.getContentElement().getDomElement();
+      if (reducedMotion.matches || !element?.animate) {
+        finishClosingSheet();
+        return;
+      }
+
+      const transform = window.getComputedStyle(element).transform;
+      sheetAnimation?.cancel();
+      sheetClosing = true;
+      sheet.getContentElement().setAttribute("inert", "", true);
+      const animation = element.animate([{ transform }, { transform: offscreen }], {
+        duration: 180, easing: "ease-in", fill: "forwards",
+      });
+      sheetAnimation = animation;
+      animation.onfinish = () => {
+        if (sheetAnimation === animation) finishClosingSheet();
+      };
+    };
+    closeSheetButton.addListener("execute", () => closeSheet());
+    backdrop.addListener("tap", () => closeSheet());
+    sheet.addListener("keypress", (event: qx.event.type.KeySequence) => {
+      if (event.getKeyIdentifier() === "Escape") {
+        event.stopPropagation();
+        closeSheet();
+      }
+    });
 
     const sync = () => {
       const width = qx.bom.Viewport.getWidth();
       const narrow = width < 768;
-      if (narrow) drawer.set({ width: Math.min(360, width - 24), height: Math.floor(qx.bom.Viewport.getHeight() * 0.85) });
+      if (narrow) sheet.setWidth(Math.min(360, width - 48));
       if (mobile === narrow) return;
       mobile = narrow;
       if (narrow) {
-        if (this.indexOf(this.__sidebar) !== -1) this.remove(this.__sidebar);
+        if (shell.indexOf(this.__sidebar) !== -1) shell.remove(this.__sidebar);
         this.__sidebar.setCollapsed(false);
         this.__sidebar.setAllowGrowX(true);
-        drawer.add(this.__sidebar);
+        sheet.add(this.__sidebar, { flex: 1 });
+        toggle.getContentElement().setAttribute("aria-expanded", "false");
       } else {
-        drawer.close();
-        if (drawer.indexOf(this.__sidebar) !== -1) drawer.remove(this.__sidebar);
+        finishClosingSheet();
+        toggle.getContentElement().setAttribute("aria-expanded", null);
+        if (sheet.indexOf(this.__sidebar) !== -1) sheet.remove(this.__sidebar);
         this.__sidebar.setAllowGrowX(false);
         this.__sidebar.setCollapsed(collapsed);
-        this.addAt(this.__sidebar, 0);
+        shell.addAt(this.__sidebar, 0);
       }
     };
     toggle.addListener("execute", () => {
       if (mobile) {
-        drawer.open();
-        drawer.center();
+        if (overlay.isVisible()) return;
+        overlay.show();
+        shell.getContentElement().setAttribute("inert", "", true);
+        toggle.getContentElement().setAttribute("aria-expanded", "true");
+        qx.ui.core.queue.Manager.flush();
+        closeSheetButton.focus();
+        const element = sheet.getContentElement().getDomElement();
+        if (!reducedMotion.matches && element?.animate) {
+          sheetAnimation = element.animate([{ transform: offscreen }, { transform: "none" }], {
+            duration: 220, easing: "ease-out",
+          });
+        }
       } else {
         collapsed = !collapsed;
-        this.__sidebar.setCollapsed(collapsed);
+        this.__sidebar.setCollapsed(collapsed, !reducedMotion.matches);
       }
     });
 
-    drawer.addListener("close", () => { if (this.isSeeable()) toggle.focus(); });
-    drawer.addListener("keypress", (event: qx.event.type.KeySequence) => {
-      if (event.getKeyIdentifier() === "Escape") drawer.close();
+    this.addListener("appear", () => {
+      sync();
+      qx.event.Registration.addListener(window, "resize", sync);
     });
-    this.addListener("appear", () => qx.event.Registration.addListener(window, "resize", sync));
     this.addListener("disappear", () => {
       qx.event.Registration.removeListener(window, "resize", sync);
-      drawer.close();
+      finishClosingSheet(false);
     });
 
     const openPage = (pageOrFactory: qx.ui.core.Widget | (() => qx.ui.core.Widget), label: string) => {
@@ -454,7 +547,7 @@ class MainLayout extends qx.ui.container.Composite {
         tabs.add(page);
       }
       tabs.setSelection([page]);
-      if (mobile) drawer.close();
+      closeSheet();
     };
     tabs.addListener("changeSelection", () => {
       const page = tabs.getSelection()[0];

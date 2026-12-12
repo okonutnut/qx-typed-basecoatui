@@ -1,6 +1,8 @@
 function qooxdooMain(app: qx.application.Standalone) {
   installAppTheme();
-  const root = <qx.ui.container.Composite>app.getRoot();
+  const root = app.getRoot() as qx.ui.container.Composite & qx.ui.root.Application;
+  root.setBlockerColor(AppColors.foreground());
+  root.setBlockerOpacity(0.42);
 
   // http req
   const appManager = new AppManager(root, {
